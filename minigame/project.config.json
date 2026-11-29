@@ -1,0 +1,18 @@
+{
+  "description": "找茬大冒险 · 微信小游戏",
+  "compileType": "game",
+  "libVersion": "3.3.4",
+  "appid": "touristappid",
+  "projectname": "zhaocha-minigame",
+  "setting": {
+    "urlCheck": true,
+    "es6": true,
+    "enhance": true,
+    "postcss": false,
+    "minified": true,
+    "minifyWXSS": true
+  },
+  "packOptions": { "ignore": [], "include": [] },
+  "condition": {},
+  "editorSetting": { "tabIndent": "insertSpaces", "tabSize": 2 }
+}
