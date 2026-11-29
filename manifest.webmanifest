@@ -1,0 +1,11 @@
+{
+  "name": "找茬大冒险",
+  "short_name": "找茬大冒险",
+  "description": "无限关卡的找不同游戏",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#fff4dc",
+  "theme_color": "#fff4dc",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#fff4dc">
+  <meta name="description" content="找茬大冒险：程序生成的无限关卡找不同游戏，无广告，支持双图同步缩放、连击、拼图图鉴、每日挑战。">
+  <title>找茬大冒险</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+    <!-- 首页 -->
+    <section id="home" class="screen active">
+      <header class="h-top">
+        <button id="h-set" class="icon-btn" data-icon="gear" aria-label="设置"></button>
+        <div class="pill coin"><i data-icon="coin"></i><b data-count="coins">0</b></div>
+        <div class="pill mini"><i data-icon="hint"></i><b data-count="hints">0</b></div>
+        <div class="pill mini"><i data-icon="time"></i><b data-count="times">0</b></div>
+      </header>
+
+      <h1 class="logo"><span>找茬</span><span>大冒险</span></h1>
+
+      <nav class="h-icons">
+        <button data-act="tasks"><i data-icon="tasks"></i><span>每日任务</span><b class="dot" hidden></b></button>
+        <button data-act="sign"><i data-icon="sign"></i><span>每日签到</span><b class="dot" hidden></b></button>
+        <button data-act="shop"><i data-icon="shop"></i><span>商店</span></button>
+        <button data-act="share"><i data-icon="share"></i><span>分享</span></button>
+      </nav>
+
+      <div class="h-card">
+        <div class="h-card-head"><span id="h-chapter">第 1 章</span><span id="h-prog">0 / 24</span></div>
+        <div class="h-puzzle"><canvas id="h-puzzle"></canvas></div>
+        <div class="h-bar"><i id="h-prog-bar"></i></div>
+      </div>
+
+      <div class="h-bottom">
+        <button data-act="ach" class="side"><i data-icon="trophy"></i><span>成就</span></button>
+        <button id="h-play" class="big-btn"><b>第 1 关</b></button>
+        <button data-act="album" class="side"><i data-icon="album"></i><span>图鉴</span></button>
+      </div>
+      <button data-act="daily" class="daily-btn"><i data-icon="calendar"></i><span>每日挑战<small></small></span></button>
+    </section>
+
+    <!-- 对局 -->
+    <section id="game" class="screen">
+      <header class="g-top">
+        <button id="g-back" class="icon-btn" data-icon="back" aria-label="暂停"></button>
+        <div class="pill heart"><i data-icon="heart"></i><b id="g-hearts">5</b></div>
+        <div class="pill timer"><i data-icon="time"></i><b id="g-time">0s</b></div>
+        <div class="g-level"><b id="g-level">第 1 关</b><small id="g-theme"></small></div>
+      </header>
+      <div class="g-slots" id="g-slots"></div>
+      <div class="g-pics" id="g-pics">
+        <div class="pic"><canvas id="cvA"></canvas><em>A</em></div>
+        <div class="pic"><canvas id="cvB"></canvas><em>B</em></div>
+        <div id="g-tut" hidden><div class="tut-ring"></div><div class="tut-hand">👆</div><div class="tut-tip">找到两幅图不同的地方，点击它！</div></div>
+      </div>
+      <footer class="g-bottom">
+        <button class="tool" id="t-hint"><i data-icon="hint"></i><b>0</b><span>提示</span></button>
+        <button class="tool" id="t-time"><i data-icon="time"></i><b>0</b><span>加时 <small>+60s</small></span></button>
+        <button class="tool" id="t-zoom"><i data-icon="zoom"></i><span>放大</span></button>
+      </footer>
+    </section>
+
+    <div id="modals"></div>
+    <div id="toasts"></div>
+  </div>
+
+  <script src="js/util.js"></script>
+  <script src="js/draw.js"></script>
+  <script src="js/scene.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
