@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>小游戏模拟器</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #2b2b2b; overflow: hidden; font-family: system-ui, sans-serif; }
+  #phone { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: #000; border-radius: 28px; padding: 10px; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+  #phone.full { left: 0; top: 0; transform: none; padding: 0; border-radius: 0; }
+  #screen { position: relative; overflow: hidden; border-radius: 20px; }
+  #phone.full #screen { border-radius: 0; }
+  canvas.main { display: block; touch-action: none; }
+  #capsule { position: absolute; top: 8px; right: 7px; width: 87px; height: 32px; border-radius: 16px; background: rgba(255,255,255,.6); border: 1px solid rgba(0,0,0,.1); pointer-events: none; display: flex; align-items: center; justify-content: space-around; font-size: 14px; color: #333; }
+  #toast { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); background: rgba(0,0,0,.75); color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 14px; max-width: 70%; text-align: center; pointer-events: none; opacity: 0; transition: opacity .2s; }
+  #toast.on { opacity: 1; }
+  #note { position: fixed; left: 10px; bottom: 8px; color: #888; font-size: 12px; }
+</style>
+</head>
+<body>
+<div id="phone"><div id="screen"><div id="capsule">··· ◉</div><div id="toast"></div></div></div>
+<div id="note" style="pointer-events:none">微信小游戏浏览器模拟器（仅用于开发调试，正式运行请使用微信开发者工具）· ?w=375&h=812&full=1</div>
+<script>
+// ---------- wx API 模拟 ----------
+(function () {
+  const q = new URLSearchParams(location.search);
+  const full = q.get('full') === '1';
+  const W = full ? innerWidth : +(q.get('w') || 375), H = full ? innerHeight : +(q.get('h') || 812);
+  const dpr = devicePixelRatio || 2;
+  const screenEl = document.getElementById('screen');
+  if (full) { document.getElementById('phone').classList.add('full'); document.getElementById('note').remove(); }
+  screenEl.style.width = W + 'px'; screenEl.style.height = H + 'px';
+  let first = true, main = null;
+  const handlers = { start: [], move: [], end: [], cancel: [], show: [], hide: [] };
+  const touches = new Map();
+  const toTouch = (e) => { const r = main.getBoundingClientRect(); return { identifier: e.pointerId, clientX: e.clientX - r.left, clientY: e.clientY - r.top, pageX: e.clientX - r.left, pageY: e.clientY - r.top }; };
+  const fire = (kind, e) => {
+    const t = toTouch(e);
+    if (kind === 'start' || kind === 'move') touches.set(e.pointerId, t); else touches.delete(e.pointerId);
+    const ev = { touches: [...touches.values()], changedTouches: [t], timeStamp: Date.now() };
+    handlers[kind].forEach((f) => f(ev));
+  };
+  let toastTimer = 0;
+  window.wx = {
+    createCanvas() {
+      const c = document.createElement('canvas');
+      if (first) {
+        first = false; main = c; c.className = 'main';
+        c.style.width = W + 'px'; c.style.height = H + 'px';
+        screenEl.insertBefore(c, screenEl.firstChild);
+        c.addEventListener('pointerdown', (e) => { try { c.setPointerCapture(e.pointerId); } catch (er) {} fire('start', e); });
+        c.addEventListener('pointermove', (e) => { if (touches.has(e.pointerId)) fire('move', e); });
+        c.addEventListener('pointerup', (e) => fire('end', e));
+        c.addEventListener('pointercancel', (e) => fire('cancel', e));
+      }
+      return c;
+    },
+    getSystemInfoSync: () => ({ windowWidth: W, windowHeight: H, screenWidth: W, screenHeight: H, pixelRatio: dpr, statusBarHeight: 44, safeArea: { top: 44, left: 0, right: W, bottom: H - 34, width: W, height: H - 78 }, platform: 'devtools', SDKVersion: '3.3.4' }),
+    getMenuButtonBoundingClientRect: () => ({ top: 52, bottom: 84, left: W - 94, right: W - 7, width: 87, height: 32 }),
+    onTouchStart: (f) => handlers.start.push(f), onTouchMove: (f) => handlers.move.push(f), onTouchEnd: (f) => handlers.end.push(f), onTouchCancel: (f) => handlers.cancel.push(f),
+    onShow: (f) => handlers.show.push(f), onHide: (f) => handlers.hide.push(f),
+    getStorageSync: (k) => { const v = localStorage.getItem('wxsim:' + k); return v === null ? '' : JSON.parse(v); },
+    setStorageSync: (k, v) => localStorage.setItem('wxsim:' + k, JSON.stringify(v)),
+    clearStorageSync: () => Object.keys(localStorage).filter((k) => k.startsWith('wxsim:')).forEach((k) => localStorage.removeItem(k)),
+    createWebAudioContext: () => new (window.AudioContext || window.webkitAudioContext)(),
+    vibrateShort: () => {}, vibrateLong: () => {},
+    showToast({ title }) { const t = document.getElementById('toast'); t.textContent = title; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 1800); window.__lastToast = title; },
+    showModal(o) {
+      setTimeout(() => {
+        if (o.editable) { const v = prompt(o.title, o.content || ''); o.success && o.success({ confirm: v !== null, cancel: v === null, content: v || '' }); }
+        else { const ok = confirm(o.title + '\n' + (o.content || '')); o.success && o.success({ confirm: ok, cancel: !ok }); }
+      }, 0);
+    },
+    showShareMenu() {}, onShareAppMessage() {}, onShareTimeline() {}, shareAppMessage(o) { console.log('[share]', o && o.title); },
+    request(o) {
+      fetch(o.url, { method: o.method || 'GET', headers: o.header, body: o.method === 'POST' ? JSON.stringify(o.data || {}) : undefined })
+        .then(async (r) => { let data = null; try { data = await r.json(); } catch (e) {} o.success && o.success({ statusCode: r.status, data }); })
+        .catch((e) => o.fail && o.fail({ errMsg: 'request:fail ' + e.message }));
+    },
+  };
+  document.addEventListener('visibilitychange', () => (document.hidden ? handlers.hide : handlers.show).forEach((f) => f({})));
+  window.GameGlobal = window;
+
+  // ---------- 简易 CommonJS 加载器 ----------
+  const cache = {};
+  function resolve(from, p) {
+    const parts = from.split('/'); parts.pop();
+    p.split('/').forEach((s) => { if (s === '..') parts.pop(); else if (s !== '.') parts.push(s); });
+    let r = parts.join('/');
+    if (!r.endsWith('.js')) r += '.js';
+    return r;
+  }
+  function load(file) {
+    if (cache[file]) return cache[file].exports;
+    const x = new XMLHttpRequest(); x.open('GET', file, false); x.send();
+    if (x.status !== 200) throw new Error('无法加载 ' + file);
+    const module = { exports: {} };
+    cache[file] = module;
+    new Function('require', 'module', 'exports', x.responseText + '\n//# sourceURL=' + location.origin + file)((p) => load(resolve(file, p)), module, module.exports);
+    return module.exports;
+  }
+  const base = q.get('game') || '/minigame/game.js';
+  if (q.get('api') !== null) {
+    // 允许通过 ?api=http://... 覆盖排行榜地址
+    const orig = load(resolve(base, './js/config.js'));
+    orig.api = q.get('api') || location.origin;
+  }
+  window.__require = load;
+  load(base);
+})();
+</script>
+</body>
+</html>

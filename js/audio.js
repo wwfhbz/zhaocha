@@ -1,17 +1,22 @@
-// 音频：WebAudio 实时合成音效与背景音乐（无需音频文件）
+// 音频：WebAudio 实时合成音效与背景音乐（无需音频文件；平台可通过 ZC.createAudioContext / ZC.vibrateImpl 适配）
 (function () {
   const ZC = window.ZC;
   let ctx = null, master = null, musicGain = null, musicTimer = null, nextTime = 0, step = 0;
 
   function ensure() {
     if (!ctx) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return null;
-      ctx = new AC();
+      try {
+        if (ZC.createAudioContext) ctx = ZC.createAudioContext();
+        else {
+          const AC = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
+          if (AC) ctx = new AC();
+        }
+      } catch (e) { ctx = null; }
+      if (!ctx) return null;
       master = ctx.createGain(); master.gain.value = 0.6; master.connect(ctx.destination);
       musicGain = ctx.createGain(); musicGain.gain.value = 0.16; musicGain.connect(master);
     }
-    if (ctx.state === 'suspended') ctx.resume();
+    if (ctx.state === 'suspended' && ctx.resume) ctx.resume();
     return ctx;
   }
 
@@ -35,7 +40,7 @@
     fail: (t) => [392, 330, 262, 196].forEach((f, i) => tone(f, t + i * 0.14, 0.3, 'triangle', 0.22)),
     coin: (t) => { tone(988, t, 0.08, 'square', 0.1); tone(1319, t + 0.07, 0.2, 'square', 0.1); },
     combo: (t) => [880, 1109, 1319, 1760].forEach((f, i) => tone(f, t + i * 0.05, 0.12, 'sine', 0.2)),
-    hint: (t) => { tone(1046, t, 0.3, 'sine', 0.2, null, 1568); },
+    hint: (t) => tone(1046, t, 0.3, 'sine', 0.2, null, 1568),
     star: (t) => tone(1568, t, 0.25, 'triangle', 0.2, null, 2093),
   };
 
@@ -48,16 +53,17 @@
   // 轻快的五声音阶背景音乐（循环调度）
   const MEL = [0, 2, 4, 7, 9, 7, 4, 2, 0, 4, 7, 12, 9, 7, 4, 2, 4, 7, 9, 12, 14, 12, 9, 7, 9, 7, 4, 2, 0, 2, 4, -1];
   const BASS = [0, 0, 5, 5, 7, 7, 3, 4];
-  const base = 392;
-  const f = (semi) => base * Math.pow(2, semi / 12);
+  const f = (semi) => 392 * Math.pow(2, semi / 12);
   function schedule() {
     const beat = 0.28;
-    while (nextTime < ctx.currentTime + 0.6) {
-      const m = MEL[step % MEL.length];
-      if (m >= 0) tone(f(m), nextTime, beat * 0.9, 'triangle', 0.22, musicGain);
-      if (step % 4 === 0) tone(f(BASS[(step / 4) % BASS.length] - 24), nextTime, beat * 3.6, 'sine', 0.35, musicGain);
-      nextTime += beat; step++;
-    }
+    try {
+      while (nextTime < ctx.currentTime + 0.6) {
+        const m = MEL[step % MEL.length];
+        if (m >= 0) tone(f(m), nextTime, beat * 0.9, 'triangle', 0.22, musicGain);
+        if (step % 4 === 0) tone(f(BASS[(step / 4) % BASS.length] - 24), nextTime, beat * 3.6, 'sine', 0.35, musicGain);
+        nextTime += beat; step++;
+      }
+    } catch (e) {}
   }
   function startMusic() {
     if (!ZC.store.data.settings.music) return;
@@ -67,12 +73,17 @@
   }
   function stopMusic() { if (musicTimer) { clearInterval(musicTimer); musicTimer = null; } }
   function vibrate(ms) {
-    if (ZC.store && ZC.store.data.settings.vib && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) {}
+    if (!ZC.store || !ZC.store.data.settings.vib) return;
+    try {
+      if (ZC.vibrateImpl) ZC.vibrateImpl(ms);
+      else if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(ms);
+    } catch (e) {}
   }
-  document.addEventListener('visibilitychange', () => {
-    if (!ctx) return;
-    if (document.hidden) ctx.suspend(); else if (musicTimer) ctx.resume();
-  });
+  function suspend() { if (ctx && ctx.suspend) try { ctx.suspend(); } catch (e) {} }
+  function resume() { if (ctx && musicTimer && ctx.resume) try { ctx.resume(); } catch (e) {} }
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('visibilitychange', () => (document.hidden ? suspend() : resume()));
+  }
 
-  ZC.audio = { sfx, startMusic, stopMusic, vibrate, unlock: ensure };
+  ZC.audio = { sfx, startMusic, stopMusic, vibrate, unlock: ensure, suspend, resume };
 })();

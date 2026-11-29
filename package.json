@@ -1,0 +1,12 @@
+{
+  "name": "zhaocha",
+  "version": "2.0.0",
+  "private": true,
+  "description": "找茬大冒险：网页版 + 微信小游戏 + 在线排行榜服务",
+  "scripts": {
+    "start": "node server/server.js",
+    "test": "node --test server/test.js && node tools/sync-minigame.js --check",
+    "sync:minigame": "node tools/sync-minigame.js"
+  },
+  "engines": { "node": ">=18" }
+}
