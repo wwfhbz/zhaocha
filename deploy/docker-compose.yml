@@ -1,0 +1,31 @@
+# 找茬大冒险 · Docker 部署（Caddy 自动申请和续期 HTTPS 证书）
+# 用法：cd deploy && DOMAIN=game.example.com docker compose up -d --build
+services:
+  app:
+    build: ..
+    restart: unless-stopped
+    environment:
+      TRUST_PROXY: "1"
+      TZ_OFFSET_MIN: "480"
+    volumes:
+      - zhaocha-data:/data
+
+  caddy:
+    image: caddy:2.8
+    restart: unless-stopped
+    depends_on: [app]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?请设置 DOMAIN，例如 DOMAIN=game.example.com}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  zhaocha-data:
+  caddy-data:
+  caddy-config:

@@ -54,12 +54,14 @@ npm test                  # 运行服务端测试，并检查小游戏核心代�
 
 ### 部署
 
+**云服务器一键部署**（自动配置 Nginx、HTTPS 证书、开机自启、每日备份、出错自动回滚的更新命令），详见 [deploy/README.md](deploy/README.md)：
+
 ```bash
-docker build -t zhaocha .
-docker run -d -p 8080:8080 -v zhaocha-data:/data zhaocha
+git clone https://github.com/wwfhbz/zhaocha.git && cd zhaocha
+sudo DOMAIN=game.example.com EMAIL=you@example.com bash deploy/install.sh
 ```
 
-或者在任意装有 Node 18+ 的服务器上运行 `npm start`。微信小游戏要求 **HTTPS**，请在前面加一层 Nginx/Caddy 配置证书，并设置 `TRUST_PROXY=1`。
+也可以用 Docker：`cd deploy && DOMAIN=game.example.com docker compose up -d --build`（Caddy 自动申请证书）。
 
 > 当前数据存储适合几万名玩家以内的规模。玩家更多时，可把 `server.js` 中的 `db` 读写替换为 Redis 有序集合（ZSET）或数据库，API 不需要变。
 

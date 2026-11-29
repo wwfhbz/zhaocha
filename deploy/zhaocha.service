@@ -1,0 +1,35 @@
+# 找茬大冒险 · 排行榜服务（由 deploy/install.sh 安装到 /etc/systemd/system/）
+[Unit]
+Description=Zhaocha game leaderboard service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=__APP_USER__
+Group=__APP_USER__
+EnvironmentFile=/etc/zhaocha.env
+WorkingDirectory=__APP_DIR__
+ExecStart=__NODE__ __APP_DIR__/server/server.js
+Restart=always
+RestartSec=3
+TimeoutStopSec=15
+LimitNOFILE=65535
+UMask=0077
+
+# 安全加固：只允许写数据目录
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=__DATA_DIR__
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

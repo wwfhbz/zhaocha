@@ -1,0 +1,11 @@
+{$DOMAIN} {
+	encode gzip
+
+	@hidden path /server/* /deploy/* /minigame/* /tools/* /.git/* /package.json /Dockerfile /README.md
+	respond @hidden 404
+
+	reverse_proxy app:8080 {
+		# 覆盖客户端 IP，防止伪造 X-Forwarded-For 绕过限流
+		header_up X-Forwarded-For {remote_host}
+	}
+}
