@@ -24,3 +24,11 @@ ZC.http = (method, url, body) => new Promise((resolve) => {
     fail: (e) => resolve({ ok: false, status: 0, data: { error: (e && e.errMsg) || '网络错误' } }),
   });
 });
+// 微信登录：返回 wx.login 的临时 code，由服务端换取 openid
+ZC.wxLogin = () => new Promise((resolve, reject) => {
+  wx.login({
+    timeout: 8000,
+    success: (r) => (r.code ? resolve(r.code) : reject(new Error('微信登录失败'))),
+    fail: (e) => reject(new Error((e && e.errMsg) || '微信登录失败')),
+  });
+});

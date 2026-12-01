@@ -179,6 +179,9 @@ CORS_ORIGINS=*
 TZ_OFFSET_MIN=480
 # SECRET 留空时自动生成并保存在数据文件中；如需固定可在此设置（修改会使已有玩家令牌失效）
 #SECRET=
+# 微信小游戏：填写后启用微信登录和昵称内容安全检测（公众平台 → 开发管理 → 开发设置）
+#WX_APPID=
+#WX_SECRET=
 EOF
     chmod 600 "$ENV_FILE"
     info "已生成 $ENV_FILE"
