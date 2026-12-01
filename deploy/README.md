@@ -72,12 +72,21 @@ sudo bash deploy/install.sh
 
 ## 三、接入微信小游戏
 
-1. 修改 `minigame/js/config.js`：
+1. **开启微信登录与内容安全检测**：在公众平台「开发管理 → 开发设置」找到 AppID 和 AppSecret，写入服务器配置后重启服务：
+   ```bash
+   sudo nano /etc/zhaocha.env          # 填写（去掉行首的 #）：WX_APPID=wx…  和  WX_SECRET=…
+   sudo systemctl restart zhaocha
+   curl https://game.example.com/api/health   # 返回 "wx":true 表示已启用
+   ```
+   - AppSecret 相当于小游戏的密码，只能放在服务器上，**不要**写进小游戏代码或提交到 git；`/etc/zhaocha.env` 的权限已设为仅 root 可读。
+   - 如果在公众平台开启了「IP 白名单」，需要把服务器公网 IP 加进去，否则获取 access_token 会失败（昵称修改会提示「内容安全检测暂时不可用」）。
+   - 启用后，排行榜上的自定义昵称都经过微信内容安全检测；网页版玩家在此模式下只显示默认昵称。
+2. 修改 `minigame/js/config.js`：
    ```js
    module.exports = { api: 'https://game.example.com' };
    ```
-2. 登录[微信公众平台](https://mp.weixin.qq.com/) → 开发管理 → 开发设置 → **服务器域名** → 「request 合法域名」中添加 `https://game.example.com`。
-3. 在微信开发者工具中重新编译、预览。
+3. 登录[微信公众平台](https://mp.weixin.qq.com/) → 开发管理 → 开发设置 → **服务器域名** → 「request 合法域名」中添加 `https://game.example.com`。
+4. 在微信开发者工具中重新编译、预览。
 
 ## 四、日常运维
 

@@ -44,6 +44,13 @@
   window.wx = {
     createCanvas() {
       const c = document.createElement('canvas');
+      // 模拟导出图片：返回 dataURL 作为“临时文件路径”
+      c.toTempFilePathSync = (o) => {
+        const out = document.createElement('canvas');
+        out.width = (o && o.destWidth) || c.width; out.height = (o && o.destHeight) || c.height;
+        out.getContext('2d').drawImage(c, (o && o.x) || 0, (o && o.y) || 0, (o && o.width) || c.width, (o && o.height) || c.height, 0, 0, out.width, out.height);
+        return out.toDataURL('image/png');
+      };
       if (first) {
         first = false; main = c; c.className = 'main';
         c.style.width = W + 'px'; c.style.height = H + 'px';
@@ -71,7 +78,12 @@
         else { const ok = confirm(o.title + '\n' + (o.content || '')); o.success && o.success({ confirm: ok, cancel: !ok }); }
       }, 0);
     },
-    showShareMenu() {}, onShareAppMessage() {}, onShareTimeline() {}, shareAppMessage(o) { console.log('[share]', o && o.title); },
+    showShareMenu() {},
+    onShareAppMessage(f) { window.__shareMenu = f; }, onShareTimeline(f) { window.__shareTimeline = f; },
+    shareAppMessage(o) { window.__lastShare = o; console.log('[share]', o && o.title); },
+    // 模拟登录：?wxuser=xxx 指定“微信号”，同一个值得到同一个 openid（需配合模拟的微信服务端）
+    login(o) { setTimeout(() => o.success && o.success({ code: 'sim-' + (q.get('wxuser') || 'user') + '-' + Math.random().toString(36).slice(2, 8) }), 50); },
+    getLaunchOptionsSync: () => ({ scene: 1001, query: Object.fromEntries(new URLSearchParams(q.get('query') || '')) }),
     request(o) {
       fetch(o.url, { method: o.method || 'GET', headers: o.header, body: o.method === 'POST' ? JSON.stringify(o.data || {}) : undefined })
         .then(async (r) => { let data = null; try { data = await r.json(); } catch (e) {} o.success && o.success({ statusCode: r.status, data }); })

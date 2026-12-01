@@ -27,6 +27,8 @@ npm test                  # 运行服务端测试，并检查小游戏核心代�
 
 - **三个榜单**：闯关榜（通关数）、星星榜（总星数）、今日挑战榜（每日挑战用时，按北京时间 0 点切换，保留 7 天）
 - **玩家身份**：首次联网自动注册匿名玩家，服务端签发 HMAC 令牌，他人无法冒名提交；昵称可改（1~12 字，自动过滤特殊字符）
+- **微信登录**（配置 `WX_APPID`/`WX_SECRET` 后）：小游戏玩家的身份跟随微信号，换手机、清缓存后自动找回并恢复关卡进度；服务端只保存 openid，不保存 session_key，也不会把 openid 返回给任何客户端
+- **内容安全**（微信模式）：自定义昵称须通过微信 `msgSecCheck` 检测（结果为「建议人工复审」也按不通过处理；检测服务不可用时拒绝修改）；没通过检测的昵称一律以默认昵称「侦探xxxx」展示，网页版玩家在此模式下不能自定义昵称
 - **防作弊**：成绩只增不减，并按两次提交的间隔时间限制进度增量（每关至少约 10 秒）、星数不超过通关数×3、每日挑战用时不少于 7 秒且日期必须在今天前后一天内
 - **防刷**：每 IP 令牌桶限流，注册单独限流，请求体最大 4KB
 - **存储**：JSON 文件原子写入（`server/data/db.json`，每 2 秒落盘，退出时也会保存）
@@ -37,7 +39,8 @@ npm test                  # 运行服务端测试，并检查小游戏核心代�
 | --- | --- | --- |
 | GET | `/api/health` | 健康检查 |
 | POST | `/api/register` | `{name}` → `{id, token, name}` |
-| POST | `/api/name` | `{id, token, name}` 修改昵称 |
+| POST | `/api/wx/login` | `{code, id?, token?}` 微信登录：用 `wx.login` 的 code 换取身份，首次登录会绑定本机已有的匿名成绩 → `{id, token, name, restored, progress}` |
+| POST | `/api/name` | `{id, token, name}` 修改昵称（启用微信模式时须通过内容安全检测） |
 | POST | `/api/score` | `{id, token, level, stars, found, daily:{date,time}}` 提交当前进度（幂等） |
 | GET | `/api/leaderboard?board=level\|stars\|daily&date=YYYY-MM-DD&id=&limit=50` | `{top:[{rank,id,name,value}], me, total}` |
 
@@ -51,6 +54,7 @@ npm test                  # 运行服务端测试，并检查小游戏核心代�
 | `CORS_ORIGINS` | `*` | 允许跨域的来源 |
 | `TRUST_PROXY` | 关 | 设为 `1` 时按 `X-Forwarded-For` 识别 IP（部署在 Nginx 等反向代理后面时使用） |
 | `TZ_OFFSET_MIN` | 480 | 每日榜切日时区（分钟） |
+| `WX_APPID` / `WX_SECRET` | 空 | 小游戏的 AppID 和 AppSecret。填写后启用**微信登录**和**昵称内容安全检测** |
 
 ### 部署
 
@@ -72,7 +76,13 @@ sudo DOMAIN=game.example.com EMAIL=you@example.com bash deploy/install.sh
 3. 排行榜：在 `minigame/js/config.js` 里填写 HTTPS 服务地址，并在公众平台「开发管理 → 开发设置 → 服务器域名」里把该域名加入 **request 合法域名**。开发阶段可以在开发者工具里勾选「不校验合法域名」，用本机地址调试。
 4. 预览 / 上传 → 在公众平台提交审核。
 
-已经适配的微信能力：触摸与双指缩放、`wx.setStorageSync` 存档、`wx.createWebAudioContext` 合成音效和音乐、`wx.vibrateShort/Long` 震动、转发给好友和分享到朋友圈、切到后台自动暂停、刘海屏和右上角胶囊按钮的安全区。
+已经适配的微信能力：触摸与双指缩放、`wx.setStorageSync` 存档、`wx.createWebAudioContext` 合成音效和音乐、`wx.vibrateShort/Long` 震动、切到后台自动暂停、刘海屏和右上角胶囊按钮的安全区，以及：
+
+- **微信登录**：启动时自动 `wx.login`，服务器未配置时自动退回匿名身份；换设备登录后提示「已恢复云端进度」
+- **自定义分享卡片**：转发给好友（5:4）和分享到朋友圈（1:1）都使用实时绘制的图片，内容是当前章节的场景和成绩；过关界面有「炫耀一下」按钮
+- **好友邀请**：从「每日挑战」分享卡片点进来的玩家会直接开始当天的挑战
+
+> 当前进度恢复的是关卡进度；金币、道具和每关星级仍只保存在本机。
 
 > 上架提示：正式上线的小游戏需要完成软件著作权（或相关资质）、ICP 备案、隐私保护指引等平台要求，具体以微信公众平台的最新规则为准。
 

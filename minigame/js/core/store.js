@@ -18,7 +18,7 @@
     ach: {},
     tutorial: false,
     dailyBest: {},
-    player: { id: '', token: '', name: '' },
+    player: { id: '', token: '', name: '', wx: false },
   };
 
   function merge(def, v) {

@@ -1,6 +1,7 @@
 // 小游戏主程序：首页、对局、弹窗、触摸输入（纯 Canvas 绘制，逻辑复用 core/）
 const ZC = window.ZC;
 const UI = require('./kit.js');
+const SH = require('./share.js');
 const { K, OL, box, text, stext, wrap, ellipsize, hit, findHit, button, iconButton, pill, toggle, bar, icon, measure } = UI;
 const S = () => ZC.store.data;
 const M = () => ZC.meta;
@@ -74,7 +75,7 @@ function drawHome() {
   ctx.restore();
   y += ls * 1.5 + 8;
   // 功能图标
-  const acts = [['tasks', '每日任务', showTasks, b.tasks], ['sign', '每日签到', showSign, b.sign], ['shop', '商店', showShop], ['trophy', '成就', showAch], ['share', '分享', share]];
+  const acts = [['tasks', '每日任务', showTasks, b.tasks], ['sign', '每日签到', showSign, b.sign], ['shop', '商店', showShop], ['trophy', '成就', showAch], ['share', '分享', () => share('level')]];
   const iw = W / acts.length, is = Math.min(46, iw * 0.6);
   acts.forEach(([n, l, f, dot], i) => iconButton(n, iw * i + iw / 2, y + is / 2, is, l, () => { ZC.audio.sfx('tap'); f(); }, { dot, labelSize: 12 }));
   y += is + 22;
@@ -130,6 +131,7 @@ function restart() { if (current.type === 'daily') playDaily(); else playLevel(c
 function goHome() { modals.length = 0; R = null; screen = 'home'; }
 
 function startRound(lv) {
+  lastShare = { kind: 'level', r: null };
   ZC.audio.unlock(); ZC.audio.startMusic();
   modals.length = 0;
   R = new ZC.Round(lv, {
@@ -361,6 +363,7 @@ function showPause() {
 // ---------- 结算 ----------
 function showWin(r) {
   const info = r.info;
+  lastShare = { kind: info.daily ? 'daily' : 'win', r };
   if (r.newPiece) { newPieceIdx = info.piece; newPieceAt = 0; }
   [0, 1, 2].forEach((i) => { if (i < r.stars) setTimeout(() => ZC.audio.sfx('star'), 450 + i * 220); });
   announceAch(r.ach);
@@ -391,7 +394,9 @@ function showWin(r) {
     if (info.daily) extra = '今日最佳：' + S().dailyBest[ZC.todayStr()] + ' 秒';
     if (extra) { text(extra, x + w / 2, y + h + 8, { size: 15, color: '#e8590c' }); h += 26; }
     if (info.daily) { text('查看排行 ›', x + w / 2, y + h + 6, { size: 13, color: '#1c7ed6' }); hit(x + w / 2 - 50, y + h - 6, 100, 24, () => showRank('daily')); h += 22; }
-    h += 8;
+    h += 6;
+    button(x + 20, y + h, w - 40, 40, info.daily ? '分享成绩，邀请好友挑战' : '炫耀一下', () => share(info.daily ? 'daily' : 'win', r), { style: 'green', icon: 'share', size: 16 });
+    h += 56;
     const bw = (w - 16) / 2;
     button(x, y + h, bw, 46, '首页', () => { closeModal(m); goHome(); if (r.newPiece) newPieceAt = K.now; }, { style: 'ghost' });
     if (info.daily) button(x + bw + 16, y + h, bw, 46, '再玩一次', () => { closeModal(m); playDaily(); });
@@ -648,12 +653,11 @@ function showChapter(ch) {
 }
 
 // ---------- 分享 ----------
-function shareInfo() {
-  const d = S();
-  return { title: '我在《找茬大冒险》闯到第 ' + d.level + ' 关，找到了 ' + d.stats.found + ' 处不同，你能超过我吗？', query: 'from=share' };
-}
-function share() {
-  try { wx.shareAppMessage(shareInfo()); } catch (e) {}
+// 右上角菜单转发时，分享最近一次的成绩（刚通关）或当前进度
+let lastShare = { kind: 'level', r: null };
+function share(kind, r) {
+  if (kind) lastShare = { kind, r: r || null };
+  try { wx.shareAppMessage(SH.appMessage(lastShare.kind, lastShare.r)); } catch (e) {}
   const d = S();
   if (!d.daily.shared) { d.daily.shared = true; M().addRewards({ coins: 30 }); toast('首次分享奖励 +30 金币'); }
 }
@@ -734,11 +738,17 @@ wx.onHide(() => {
   ZC.audio.suspend();
   if (screen === 'play' && R && R.running && !R.paused) { R.paused = true; showPause(); }
 });
-wx.onShow(() => ZC.audio.resume());
+// 从好友分享的「每日挑战」卡片进入时，直接开始今天的挑战
+function handleLaunchQuery(q) {
+  if (q && q.k === 'daily' && screen === 'home' && !modals.length) {
+    setTimeout(() => { toast('好友邀请你挑战今日关卡！'); playDaily(); }, 300);
+  }
+}
+wx.onShow((res) => { ZC.audio.resume(); handleLaunchQuery(res && res.query); });
 try {
   wx.showShareMenu({ withShareTicket: true, menus: ['shareAppMessage', 'shareTimeline'] });
-  wx.onShareAppMessage(shareInfo);
-  if (wx.onShareTimeline) wx.onShareTimeline(() => ({ title: shareInfo().title }));
+  wx.onShareAppMessage(() => SH.appMessage(lastShare.kind, lastShare.r));
+  if (wx.onShareTimeline) wx.onShareTimeline(() => SH.timeline(lastShare.kind, lastShare.r));
 } catch (e) {}
 
 // ================= 主循环 =================
@@ -757,7 +767,9 @@ function frame() {
 }
 
 function boot() {
-  if (ZC.net.enabled()) ZC.net.submit();
+  ZC.onCloudRestore = (lv) => toast('已恢复云端进度：第 ' + lv + ' 关');
+  if (ZC.net.enabled()) ZC.net.submit(); // 启动时登录并同步成绩
+  try { handleLaunchQuery(wx.getLaunchOptionsSync().query); } catch (e) {}
   requestAnimationFrame(frame);
 }
 
